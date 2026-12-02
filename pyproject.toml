@@ -1,0 +1,68 @@
+[project]
+name = "ntfy-tui"
+version = "0.1.0"
+description = "A rich terminal UI and CLI for ntfy topics, archives, inspection, publishing, and native notifications"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11,<4.0"
+authors = [{ name = "Scott Goley" }]
+keywords = ["ntfy", "tui", "terminal", "notifications", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications",
+    "Topic :: Terminals",
+]
+dependencies = [
+    "desktop-notifier>=6.2.0,<6.3.0",
+    "httpx>=0.28.1,<0.29.0",
+    "textual>=8.2.0,<9.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/sgoley/ntfy-tui"
+Repository = "https://github.com/sgoley/ntfy-tui"
+Issues = "https://github.com/sgoley/ntfy-tui/issues"
+
+[project.scripts]
+ntfy-tui = "ntfy_tui.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0,<10.0.0",
+    "pytest-asyncio>=1.4.1,<1.5.0",
+    "ruff>=0.17.3,<0.17.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ntfy_tui"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011"]

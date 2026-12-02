@@ -133,6 +133,7 @@ async def test_ca_bundle_is_used_for_tls_verification(tmp_path, monkeypatch):
     assert client.ca_bundle == str(ca)
     await client.close()
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     client = NtfyClient("https://ntfy.test", ca_bundle="~/root.crt")
     assert client.ca_bundle == str(ca)
     await client.close()

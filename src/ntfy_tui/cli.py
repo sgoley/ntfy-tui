@@ -13,8 +13,9 @@ from .config import AppConfig, Subscription, default_config_path, sample_config
 from .models import NtfyEvent, short_time
 from .notify import NativeNotifier
 from .store import STORED_EVENTS, ArchiveStore
+from .sync import sync_feed
 
-COMMANDS = {"tui", "listen", "history", "archive", "publish", "clear", "delete", "config"}
+COMMANDS = {"tui", "listen", "history", "archive", "sync", "publish", "clear", "delete", "config"}
 
 
 def add_auth_args(parser: argparse.ArgumentParser) -> None:
@@ -86,6 +87,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     archive.add_argument("--limit", type=int, default=200)
     archive.add_argument("--json", action="store_true")
+
+    sub.add_parser(
+        "sync", help="replicate configured permanent archive feeds into the local archive"
+    )
 
     publish = sub.add_parser("publish", help="publish a message")
     publish.add_argument("server")
@@ -200,6 +205,26 @@ def cmd_archive(args: argparse.Namespace) -> int:
     return 0
 
 
+async def cmd_sync(args: argparse.Namespace) -> int:
+    cfg = AppConfig.load()
+    if not cfg.archive_feeds:
+        print("no [[archive_feeds]] configured", file=sys.stderr)
+        return 1
+    store = ArchiveStore(cfg.archive_path)
+    total = 0
+    for feed in cfg.archive_feeds:
+        try:
+            count = await sync_feed(
+                store, feed.url, feed.server, ca_bundle=feed.ca_bundle or cfg.ca_bundle
+            )
+            print(f"{feed.url}: {count} new events replicated")
+            total += count
+        except Exception as exc:
+            print(f"{feed.url}: error: {exc}", file=sys.stderr)
+    print(f"# {total} new events archived", file=sys.stderr)
+    return 0
+
+
 async def cmd_publish(args: argparse.Namespace) -> int:
     async with client_from_args(args) as client:
         result = await client.publish(
@@ -290,6 +315,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return asyncio.run(cmd_history(args))
         if args.command == "archive":
             return cmd_archive(args)
+        if args.command == "sync":
+            return asyncio.run(cmd_sync(args))
         if args.command == "publish":
             return asyncio.run(cmd_publish(args))
         if args.command in {"clear", "delete"}:

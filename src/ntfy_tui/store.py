@@ -55,6 +55,14 @@ class ArchiveStore:
             self._db.execute(
                 "CREATE INDEX IF NOT EXISTS idx_events_sequence ON events(server, topic, sequence_id)"
             )
+            self._db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sync_state (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+                """
+            )
 
     def put_event(self, event: NtfyEvent) -> bool:
         if event.event not in STORED_EVENTS or not event.id:
@@ -147,6 +155,19 @@ class ArchiveStore:
             if rows:
                 self._db.commit()
             return len(rows)
+
+    def get_state(self, key: str) -> str | None:
+        with self._lock:
+            row = self._db.execute("SELECT value FROM sync_state WHERE key=?", (key,)).fetchone()
+        return str(row["value"]) if row else None
+
+    def set_state(self, key: str, value: str) -> None:
+        with self._lock, self._db:
+            self._db.execute(
+                "INSERT INTO sync_state(key, value) VALUES(?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, value),
+            )
 
     def put_events(self, events: Iterable[NtfyEvent]) -> int:
         return sum(1 for event in events if self.put_event(event))

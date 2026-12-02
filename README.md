@@ -16,6 +16,7 @@ A rich terminal UI and CLI for [ntfy](https://ntfy.sh): live topic subscriptions
 - **Notification state management**: clear/mark-read or delete notification sequences from the TUI or CLI.
 - **Authenticated servers**: Bearer access tokens or username/password Basic auth.
 - **Internal/self-signed CAs**: per-server custom CA bundles for homelab servers (e.g. Caddy local CA) without disabling TLS verification.
+- **Permanent server archive replication**: sync an [ntfy-archiver](https://github.com/sgoley/homelab-stacks) HTTP feed into the local archive — full history of *every* topic on the server, even ones you never subscribed to.
 
 ## Install and run from GitHub
 
@@ -152,6 +153,30 @@ ntfy-tui delete https://ntfy.sh homelab-trades deploy-2026-12-02
 ```
 
 All server commands accept `--token`, or `--username` plus `--password`.
+
+## Permanent server archive feeds
+
+ntfy's server cache is finite, so long-term history needs a permanent record. If your server
+runs the [ntfy-archiver sidecar](https://github.com/sgoley/homelab-stacks) (or anything exposing
+the same read-only `/v1/events` + `/v1/stats` API), ntfy-tui can replicate it incrementally:
+
+```toml
+[[archive_feeds]]
+url = "https://ntfy-archive.homelab.internal"
+server = "https://ntfy.homelab.internal"   # server identity the events belong to
+# ca_bundle optional; falls back to the top-level ca_bundle
+```
+
+The TUI syncs at startup, on refresh-all, and every 15 minutes. The CLI equivalent:
+
+```bash
+ntfy-tui sync
+```
+
+Replicated events land in the same local archive as live observations (deduplicated by message
+ID), so every topic on the server — subscribed or not — becomes browsable, filterable and
+lifecycle-annotated in the TUI tree. Sync is incremental via a server-side cursor, so repeating
+it costs almost nothing.
 
 ## Inspection semantics and limits
 

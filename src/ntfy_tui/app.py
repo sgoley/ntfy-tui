@@ -35,6 +35,7 @@ from .config import AppConfig, Subscription, default_config_path
 from .models import NtfyEvent, compact_text, utc_local_time
 from .notify import NativeNotifier
 from .store import STORED_EVENTS, ArchiveStore
+from .sync import sync_feed
 
 STATE_COLORS = {
     "active": "#7ef29d",
@@ -522,6 +523,35 @@ class NtfyTuiApp(App[None]):
         await self.refresh_all()
         for runtime in self.runtimes.values():
             self.start_stream(runtime)
+        self.run_worker(self.sync_archive_feeds(), name="archive-sync", exit_on_error=False)
+        self.set_interval(
+            900,
+            lambda: self.run_worker(
+                self.sync_archive_feeds(), name="archive-sync", exit_on_error=False
+            ),
+        )
+
+    async def sync_archive_feeds(self) -> None:
+        if not self.config.archive_feeds:
+            return
+        total = 0
+        errors: list[str] = []
+        for feed in self.config.archive_feeds:
+            try:
+                total += await sync_feed(
+                    self.store,
+                    feed.url,
+                    feed.server,
+                    ca_bundle=feed.ca_bundle or self.config.ca_bundle,
+                )
+            except Exception as exc:
+                errors.append(f"{feed.url}: {exc}")
+        if total:
+            self.refresh_table()
+            self.rebuild_tree()
+            self.notify(f"{total} events replicated from server archive", title="archive synced")
+        for error in errors:
+            self.notify(error, title="archive feed failed", severity="error")
 
     async def on_unmount(self) -> None:
         for runtime in self.runtimes.values():
@@ -714,6 +744,7 @@ class NtfyTuiApp(App[None]):
                 *(self.refresh_runtime(runtime) for runtime in list(self.runtimes.values())),
                 return_exceptions=True,
             )
+        await self.sync_archive_feeds()
         self.refresh_table()
         self.rebuild_tree()
         self.update_status_panel()

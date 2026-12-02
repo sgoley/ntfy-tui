@@ -62,6 +62,19 @@ class Subscription:
 
 
 @dataclass(slots=True)
+class ArchiveFeed:
+    """A permanent ntfy-archiver HTTP feed to replicate into the local archive."""
+
+    url: str
+    server: str
+    ca_bundle: str | None = None
+
+    def __post_init__(self) -> None:
+        self.url = normalize_server(self.url)
+        self.server = normalize_server(self.server)
+
+
+@dataclass(slots=True)
 class AppConfig:
     default_server: str = "https://ntfy.sh"
     native_notifications: bool = True
@@ -70,6 +83,7 @@ class AppConfig:
     ca_bundle: str | None = None
     archive_path: Path = field(default_factory=default_archive_path)
     subscriptions: list[Subscription] = field(default_factory=list)
+    archive_feeds: list[ArchiveFeed] = field(default_factory=list)
 
     @classmethod
     def load(cls, path: Path | None = None) -> AppConfig:
@@ -99,6 +113,16 @@ class AppConfig:
                     ca_bundle=item.get("ca_bundle") or None,
                 )
             )
+        for item in data.get("archive_feeds", []):
+            if not isinstance(item, dict) or not item.get("url") or not item.get("server"):
+                continue
+            cfg.archive_feeds.append(
+                ArchiveFeed(
+                    url=str(item["url"]),
+                    server=str(item["server"]),
+                    ca_bundle=item.get("ca_bundle") or None,
+                )
+            )
         for topic in data.get("topics", []):
             cfg.subscriptions.append(Subscription(server=cfg.default_server, topic=str(topic)))
         deduped: dict[str, Subscription] = {sub.key: sub for sub in cfg.subscriptions}
@@ -118,6 +142,17 @@ class AppConfig:
         if self.ca_bundle:
             lines.append(f"ca_bundle = {_toml_string(self.ca_bundle)}")
         lines.append("")
+        for feed in self.archive_feeds:
+            lines.extend(
+                [
+                    "[[archive_feeds]]",
+                    f"url = {_toml_string(feed.url)}",
+                    f"server = {_toml_string(feed.server)}",
+                ]
+            )
+            if feed.ca_bundle:
+                lines.append(f"ca_bundle = {_toml_string(feed.ca_bundle)}")
+            lines.append("")
         for sub in self.subscriptions:
             lines.extend(["[[subscriptions]]", f"server = {_toml_string(sub.server)}"])
             lines.append(f"topic = {_toml_string(sub.topic)}")
@@ -166,4 +201,9 @@ max_rows = 1000
 #
 # Self-signed / internal CA (e.g. Caddy local CA on a homelab server):
 # ca_bundle = "~/.config/ntfy-tui/homelab-root-ca.crt"
+#
+# Permanent server-side archive feed (ntfy-archiver HTTP API):
+# [[archive_feeds]]
+# url = "https://ntfy-archive.homelab.internal"
+# server = "https://ntfy.homelab.internal"
 """

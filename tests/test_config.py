@@ -1,6 +1,6 @@
 import os
 
-from ntfy_tui.config import AppConfig, Subscription
+from ntfy_tui.config import AppConfig, ArchiveFeed, Subscription
 
 
 def test_config_roundtrip(tmp_path):
@@ -41,3 +41,22 @@ def test_ca_bundle_roundtrip(tmp_path):
     loaded = AppConfig.load(path)
     assert loaded.ca_bundle == "~/ca/root.crt"
     assert loaded.subscriptions[0].ca_bundle == "/etc/homelab/root.crt"
+
+
+def test_archive_feed_roundtrip(tmp_path):
+    path = tmp_path / "config.toml"
+    cfg = AppConfig()
+    cfg.archive_feeds.append(
+        ArchiveFeed(
+            url="https://ntfy-archive.homelab.internal",
+            server="https://ntfy.homelab.internal",
+            ca_bundle="/ca/root.crt",
+        )
+    )
+    cfg.save(path)
+    loaded = AppConfig.load(path)
+    assert len(loaded.archive_feeds) == 1
+    feed = loaded.archive_feeds[0]
+    assert feed.url == "https://ntfy-archive.homelab.internal"
+    assert feed.server == "https://ntfy.homelab.internal"
+    assert feed.ca_bundle == "/ca/root.crt"

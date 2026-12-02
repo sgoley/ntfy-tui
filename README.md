@@ -15,6 +15,7 @@ A rich terminal UI and CLI for [ntfy](https://ntfy.sh): live topic subscriptions
 - **Publishing**: title, priority, tags, click URL, external attachment URL, local file upload, sequence-ID updates, Markdown, delayed delivery, cache/Firebase controls, and raw action-button headers.
 - **Notification state management**: clear/mark-read or delete notification sequences from the TUI or CLI.
 - **Authenticated servers**: Bearer access tokens or username/password Basic auth.
+- **Internal/self-signed CAs**: per-server custom CA bundles for homelab servers (e.g. Caddy local CA) without disabling TLS verification.
 
 ## Install and run from GitHub
 
@@ -69,6 +70,26 @@ topics = ["public-alerts"]
 server = "https://ntfy.example.com"
 topic = "homelab-trades"
 token = "tk_..."
+
+# Homelab server with an internal CA (e.g. Caddy local CA):
+[[subscriptions]]
+server = "https://ntfy.homelab.internal"
+topic = "homelab-trades"
+ca_bundle = "~/.config/ntfy-tui/homelab-root-ca.crt"
+```
+
+A top-level `ca_bundle = "/path/to/root-ca.crt"` applies to every subscription without its own
+`ca_bundle`. CLI commands accept the equivalent `--ca-bundle` flag:
+
+```bash
+ntfy-tui history https://ntfy.homelab.internal homelab-trades --ca-bundle ~/.config/ntfy-tui/homelab-root-ca.crt
+```
+
+For a Caddy-on-Docker homelab server, the root CA to copy out is typically
+`caddy/pki/authorities/local/root.crt` inside the Caddy data volume, e.g.:
+
+```bash
+ssh myserver 'docker exec caddy cat /data/caddy/pki/authorities/local/root.crt' > ~/.config/ntfy-tui/homelab-root-ca.crt
 ```
 
 The config path is `~/.config/ntfy-tui/config.toml` on macOS/Linux and `%APPDATA%\ntfy-tui\config.toml` on Windows, unless `NTFY_TUI_CONFIG` is set. Tokens and passwords are plain text in that file; files written by `ntfy-tui` are chmod `600`.

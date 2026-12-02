@@ -531,11 +531,13 @@ class NtfyTuiApp(App[None]):
         self.store.close()
 
     def make_client(self, sub: Subscription) -> NtfyClient:
+        ca_bundle = sub.ca_bundle or self.config.ca_bundle
         return NtfyClient(
             sub.server,
             token=sub.token,
             username=sub.username,
             password=sub.password,
+            ca_bundle=ca_bundle,
         )
 
     def add_runtime(self, sub: Subscription) -> TopicRuntime:

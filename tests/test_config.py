@@ -27,3 +27,17 @@ def test_topic_validation():
         assert "invalid topic" in str(exc)
     else:
         raise AssertionError("expected invalid topic")
+
+
+def test_ca_bundle_roundtrip(tmp_path):
+    path = tmp_path / "config.toml"
+    cfg = AppConfig(ca_bundle="~/ca/root.crt")
+    cfg.upsert_subscription(
+        Subscription(
+            server="https://ntfy.example.com", topic="alerts", ca_bundle="/etc/homelab/root.crt"
+        )
+    )
+    cfg.save(path)
+    loaded = AppConfig.load(path)
+    assert loaded.ca_bundle == "~/ca/root.crt"
+    assert loaded.subscriptions[0].ca_bundle == "/etc/homelab/root.crt"

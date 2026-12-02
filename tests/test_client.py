@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -120,3 +121,18 @@ async def test_publish_file_upload_uses_put_and_filename(tmp_path):
     assert request.content == b"abc"
     assert request.headers["Filename"].startswith("=?UTF-8?B?")
     assert request.headers["Message"].startswith("=?UTF-8?B?")
+
+
+@pytest.mark.asyncio
+async def test_ca_bundle_is_used_for_tls_verification(tmp_path, monkeypatch):
+    import certifi
+
+    ca = tmp_path / "root.crt"
+    ca.write_text(Path(certifi.where()).read_text())
+    client = NtfyClient("https://ntfy.test", ca_bundle=str(ca))
+    assert client.ca_bundle == str(ca)
+    await client.close()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    client = NtfyClient("https://ntfy.test", ca_bundle="~/root.crt")
+    assert client.ca_bundle == str(ca)
+    await client.close()

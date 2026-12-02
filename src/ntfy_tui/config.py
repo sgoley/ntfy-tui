@@ -41,6 +41,7 @@ class Subscription:
     token: str | None = None
     username: str | None = None
     password: str | None = None
+    ca_bundle: str | None = None
 
     def __post_init__(self) -> None:
         self.server = normalize_server(self.server)
@@ -66,6 +67,7 @@ class AppConfig:
     native_notifications: bool = True
     history_since: str = "all"
     max_rows: int = 1000
+    ca_bundle: str | None = None
     archive_path: Path = field(default_factory=default_archive_path)
     subscriptions: list[Subscription] = field(default_factory=list)
 
@@ -81,6 +83,7 @@ class AppConfig:
             native_notifications=bool(data.get("native_notifications", True)),
             history_since=str(data.get("history_since", "all")),
             max_rows=int(data.get("max_rows", 1000)),
+            ca_bundle=data.get("ca_bundle") or None,
             archive_path=Path(archive).expanduser() if archive else default_archive_path(),
         )
         for item in data.get("subscriptions", []):
@@ -93,6 +96,7 @@ class AppConfig:
                     token=item.get("token") or None,
                     username=item.get("username") or None,
                     password=item.get("password") or None,
+                    ca_bundle=item.get("ca_bundle") or None,
                 )
             )
         for topic in data.get("topics", []):
@@ -110,8 +114,10 @@ class AppConfig:
             f"history_since = {_toml_string(self.history_since)}",
             f"max_rows = {self.max_rows}",
             f"archive_path = {_toml_string(str(self.archive_path))}",
-            "",
         ]
+        if self.ca_bundle:
+            lines.append(f"ca_bundle = {_toml_string(self.ca_bundle)}")
+        lines.append("")
         for sub in self.subscriptions:
             lines.extend(["[[subscriptions]]", f"server = {_toml_string(sub.server)}"])
             lines.append(f"topic = {_toml_string(sub.topic)}")
@@ -121,6 +127,8 @@ class AppConfig:
                 lines.append(f"username = {_toml_string(sub.username)}")
             if sub.password:
                 lines.append(f"password = {_toml_string(sub.password)}")
+            if sub.ca_bundle:
+                lines.append(f"ca_bundle = {_toml_string(sub.ca_bundle)}")
             lines.append("")
         path.write_text("\n".join(lines), encoding="utf-8")
         with contextlib.suppress(OSError):
@@ -155,4 +163,7 @@ max_rows = 1000
 # or:
 # username = "user"
 # password = "password"
+#
+# Self-signed / internal CA (e.g. Caddy local CA on a homelab server):
+# ca_bundle = "~/.config/ntfy-tui/homelab-root-ca.crt"
 """

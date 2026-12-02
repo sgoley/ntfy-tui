@@ -4,6 +4,7 @@ import base64
 import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
 
@@ -56,6 +57,7 @@ class NtfyClient:
         token: str | None = None,
         username: str | None = None,
         password: str | None = None,
+        ca_bundle: str | None = None,
         user_agent: str = "ntfy-tui/0.1",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
@@ -63,10 +65,12 @@ class NtfyClient:
         self.token = token or None
         self.username = username or None
         self.password = password or None
+        self.ca_bundle = str(Path(ca_bundle).expanduser()) if ca_bundle else None
         self._client = httpx.AsyncClient(
             headers={"User-Agent": user_agent, **self.auth_headers()},
             timeout=httpx.Timeout(30.0, connect=10.0),
             transport=transport,
+            verify=self.ca_bundle or True,
         )
 
     def auth_headers(self) -> dict[str, str]:

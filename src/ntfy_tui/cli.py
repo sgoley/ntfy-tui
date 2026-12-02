@@ -21,6 +21,10 @@ def add_auth_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--token", help="ntfy access token (Bearer auth)")
     parser.add_argument("--username", help="ntfy username for Basic auth")
     parser.add_argument("--password", help="ntfy password for Basic auth")
+    parser.add_argument(
+        "--ca-bundle",
+        help="path to a PEM CA bundle for servers with self-signed/internal CA certificates",
+    )
 
 
 def client_from_args(args: argparse.Namespace) -> NtfyClient:
@@ -29,6 +33,7 @@ def client_from_args(args: argparse.Namespace) -> NtfyClient:
         token=getattr(args, "token", None),
         username=getattr(args, "username", None),
         password=getattr(args, "password", None),
+        ca_bundle=getattr(args, "ca_bundle", None),
     )
 
 
@@ -258,6 +263,7 @@ def cmd_tui(args: argparse.Namespace) -> int:
                     token=args.token,
                     username=args.username,
                     password=args.password,
+                    ca_bundle=args.ca_bundle,
                 )
             )
     app = NtfyTuiApp(cfg, config_path=args.config or default_config_path())

@@ -1,3 +1,5 @@
+import os
+
 from ntfy_tui.config import AppConfig, Subscription
 
 
@@ -14,7 +16,8 @@ def test_config_roundtrip(tmp_path):
     assert len(loaded.subscriptions) == 1
     assert loaded.subscriptions[0].topic == "alerts"
     assert loaded.subscriptions[0].token == "tk_test"
-    assert oct(path.stat().st_mode & 0o777) == "0o600"
+    if os.name != "nt":
+        assert oct(path.stat().st_mode & 0o777) == "0o600"
 
 
 def test_topic_validation():
